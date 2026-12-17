@@ -8,6 +8,7 @@ None of these are committed:
 |---|---|---|
 | `feeders.json` | Device ID, IP, local key and protocol version per feeder (`links` = left, `rechts` = right) | Copy `feeders.example.json` and fill in the values from `python -m tinytuya wizard` |
 | `tinytuya.json` | Tuya cloud access (API key and secret) | Created by `python -m tinytuya wizard` |
+| `litterbox.json` | UPET cloud login for the litter box plus app ID, app key, product, base URL, country and a random device ID | By hand, values as in [upet-hass](https://github.com/CrazzyBerg/upet-hass). Use a separate UPET account that the box is shared with |
 | `history.db` | SQLite with dispenses, plan snapshots, skips, food settings and supply | Created automatically |
 | `skips.json` | Meals that are currently skipped | Created automatically |
 
@@ -18,11 +19,12 @@ The app runs as the systemd service `naser-buffet` on port **3008** in `/home/pi
 ```bash
 cd web && npx ng build && cd ..
 PI=pi@<pi-ip>
-rsync -az server.py feeder.py history.py requirements-pi.txt $PI:NaserBuffet/
+rsync -az server.py feeder.py history.py litterbox.py requirements-pi.txt $PI:NaserBuffet/
 rsync -az --delete web/dist/web/browser/ $PI:NaserBuffet/web/dist/web/browser/
 ssh $PI 'sudo systemctl restart naser-buffet'
 ```
 
+- `litterbox.json` has to be copied once (`rsync -az litterbox.json $PI:NaserBuffet/`). Without it only the Gaggomat page has no data.
 - Changes to the frontend only don't need a restart.
 - Back up `history.db` on the Pi before schema changes.
 
@@ -44,6 +46,7 @@ cat ~/NaserBuffet/skips.json          # meals that are currently skipped
 - **History:** the devices report every dispense as data point 14 (`feed_report`). A background task copies the cloud log into `history.db` every 15 minutes. A dispense counts as *extra* if it doesn't come within 3 minutes after a scheduled time of the plan valid at that moment. A ±1 h device clock offset is allowed, because the feeders don't always follow daylight-saving changes. The server records skipped meals itself once they have passed.
 - **Amounts:** each feeder has two bowls and drops 7 g into each bowl per portion, so one portion is 14 g per feeder. These constants and the number of cats are in `web/src/app/feeder.service.ts`.
 - **Supply:** stock now = last count + deliveries since − food dispensed since. Orders arrive when confirmed, or are estimated 3 days after ordering. A reminder appears 7 days before food runs out, and "order at the latest" 3 days before (`DELIVERY_DAYS`, `REMINDER_DAYS` in `history.py`).
+- **Litter box (Gaggomat):** read-only. A background task copies visits and cleanings of the UBPet C41 from the UPET cloud into `history.db` every 15 minutes (`litterbox.py`). The API is unofficial. Its `timeStr` is Chinese time, so only `eventTime` (UTC) is used. Event type 31 is read as "cleaned", because it almost always comes shortly after a visit. The limits for the health hints are constants in `litter.page.ts`.
 
 ## API overview
 
@@ -55,6 +58,7 @@ cat ~/NaserBuffet/skips.json          # meals that are currently skipped
 | PUT / DELETE | `/api/feeders/{key}/meals/{HH:MM}` | Edit or delete a feeding time |
 | POST / DELETE | `/api/feeders/{key}/meals/{HH:MM}/skip` | Skip a meal once, or undo the skip |
 | GET | `/api/analysis?days=…` | Dispense history and analysis |
+| GET | `/api/litterbox?days=…` | Litter box: fill level, visits per cat and cleanings |
 | GET / PUT | `/api/food` | Food product, price per kg and pack size |
 | GET / POST | `/api/supply` | Supply entries and forecast; record an order or a stock count |
 | POST | `/api/supply/{id}/arrived` | Confirm that an order arrived |

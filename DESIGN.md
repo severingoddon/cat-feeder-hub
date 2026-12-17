@@ -23,6 +23,7 @@ Alle Farben sind CSS-Variablen in `web/src/styles.scss`. **Nie Hex-Werte direkt 
 | `--stripe-1` / `--stripe-2` | `#36413f` / `#443f38` | Streifen für „ausgesetzt“ |
 | `--danger-bg` / `--danger` | `#4a2f2c` / `#f2b8ae` | Fehlerbanner |
 | `--series-links` / `--series-rechts` | `#c47f3f` / `#3f93c4` | Diagramme: Farbe pro Automat (farbenblind-geprüft gegen `--panel`). Nur für Datenmarken, nie für Text |
+| `--cat-1` / `--cat-2` / `--cat-3` | `#d0853a` / `#9b7be0` / `#2fa08a` | Diagramme im Gaggomat: Farbe pro Katze, Apollon ☀️, Artemis 🌙, Orion ✨ (farbenblind-geprüft gegen `--panel`). Nur für Datenmarken, nie für Text. Nicht erkannte Besuche: `--muted` |
 
 ## Regeln
 

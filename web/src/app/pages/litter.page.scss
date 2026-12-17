@@ -1,0 +1,248 @@
+// Kopf, Banner, Knöpfe sowie Kacheln, Karten und Diagramm-Grundlagen liegen in styles.scss.
+:host {
+  display: block;
+}
+
+.hero.compact {
+  padding-top: 72px;
+
+  h1 { font-size: 2.6rem; }
+}
+
+.ranges {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px 0 18px;
+}
+
+// ---------- Jetzt: Kistchen mit Füllstand ----------
+.now {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.box {
+  width: 100%;
+
+  .shade { fill: rgba(0, 0, 0, 0.25); }
+  .body { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
+  .rim { fill: var(--soft); }
+  .hole { fill: var(--bg); }
+  .litter { fill: var(--sand); opacity: 0.75; }
+  .drawer-bg { fill: var(--bg); }
+  .drawer-fill { fill: var(--copper); transition: width 0.6s; }
+  .limit { stroke: var(--sand); stroke-width: 2; stroke-dasharray: 4 3; }
+
+  .peek {
+    font-size: 34px;
+    animation: peek 6s ease-in-out infinite;
+  }
+}
+
+@keyframes peek {
+  0%, 12%, 88%, 100% { transform: translateY(40px); }
+  25%, 75% { transform: translateY(0); }
+}
+
+.now-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9rem;
+
+  .big {
+    font-size: 2.8rem;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--sand);
+  }
+
+  .hint { margin: 6px 0 0; }
+}
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+
+  .dot { background: var(--sand); }
+  &.off .dot { background: transparent; border: 1.5px solid var(--danger); }
+}
+
+.facts {
+  grid-column: 1 / -1;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+
+  li {
+    background: var(--meal);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  strong { color: var(--sand); font-weight: 500; }
+}
+
+// ---------- Gesundheits-Radar ----------
+.radar {
+  border-color: var(--copper);
+
+  ul { list-style: none; margin: 8px 0; padding: 0; }
+
+  li {
+    display: flex;
+    gap: 10px;
+    font-size: 0.88rem;
+    line-height: 1.4;
+
+    + li { margin-top: 8px; }
+    p { margin: 0; }
+    strong { color: var(--sand); }
+  }
+
+  .hint { margin: 0; }
+}
+
+// ---------- Die Chefs ----------
+.throne {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.chief {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 8px 10px;
+  border-radius: var(--radius);
+  background: var(--meal);
+  text-align: center;
+
+  .medal {
+    width: 50px;
+    height: 50px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 3px solid var(--cat);
+    background: var(--bg);
+    font-size: 1.4rem;
+  }
+
+  .crown {
+    position: absolute;
+    top: -11px;
+    font-size: 1.4rem;
+    z-index: 1;
+    animation: wiggle 2.6s ease-in-out infinite;
+  }
+
+  h3 { margin: 6px 0 0; font-size: 0.92rem; font-weight: 500; }
+  > strong { font-size: 1.6rem; font-weight: 600; line-height: 1.15; color: var(--sand); }
+  small { font-size: 0.72rem; line-height: 18px; color: var(--muted); }
+
+  dl { width: 100%; margin: 8px 0 0; font-size: 0.7rem; }
+
+  dl div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 4px;
+    padding: 4px 0;
+    border-top: 1px solid var(--soft);
+  }
+
+  dt { color: var(--muted); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+}
+
+// ---------- Diagramme ----------
+.swatch.hand-key {
+  width: 16px;
+  height: 0;
+  border-top: 2px solid var(--sand);
+  border-radius: 0;
+}
+
+.chart {
+  .col {
+    transition: opacity 0.15s;
+
+    &.dim { opacity: 0.55; }
+  }
+
+  .ring { stroke: var(--panel); stroke-width: 2; }
+  .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+  .median { stroke: var(--sand); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+  .sym { font-size: 17px; }
+}
+
+.clock {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+
+  .cell {
+    cursor: pointer;
+
+    &.none { fill: var(--meal); }
+    &.sel { stroke: var(--sand); stroke-width: 2; }
+  }
+
+  .hand { stroke: var(--sand); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+  .center-label { fill: var(--muted); font-size: 11px; }
+  .center-value { fill: var(--sand); font-size: 20px; font-weight: 600; }
+}
+
+.weight + .weight { margin-top: 10px; }
+
+// ---------- Protokoll ----------
+.table {
+  font-size: 0.8rem;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: 6px 4px;
+    text-align: right;
+    border-bottom: 1px solid var(--soft);
+
+    &:nth-child(-n + 2) { text-align: left; }
+  }
+
+  th { color: var(--muted); font-weight: 500; }
+  .unknown { color: var(--muted); }
+}
+
+.more {
+  display: block;
+  margin: 12px auto 0;
+  padding: 10px 16px;
+}
+
+footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin-top: 16px;
+}

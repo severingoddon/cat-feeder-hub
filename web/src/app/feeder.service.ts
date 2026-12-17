@@ -105,6 +105,34 @@ export interface Supply {
   error: string | null;
 }
 
+export interface LitterVisit {
+  id: number;
+  ts: string; // Pi-Zeit
+  cat: number | null; // null = vom Klo nicht erkannt
+  weight: number | null; // kg
+  duration: number; // Sekunden
+}
+
+/** Katzenklo, vom Backend alle 15 min aus der UPET-Cloud übernommen. */
+export interface LitterResponse {
+  now: string;
+  status: {
+    name: string | null;
+    online: boolean | null;
+    uses: number | null; // Besuche seit dem letzten Leeren
+    usesMax: number | null;
+    usesAlert: number | null; // ab hier meldet das Klo „voll“
+    deodorantDays: number | null;
+    cleanDelay: number | null; // Sekunden zwischen Besuch und Reinigung
+  } | null;
+  cats: { id: number; name: string }[];
+  visits: LitterVisit[]; // aufsteigend nach Zeit
+  cleanings: string[];
+  since: string | null;
+  syncedAt: string | null;
+  error: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FeederService {
   private http = inject(HttpClient);
@@ -115,6 +143,10 @@ export class FeederService {
 
   analysis(days: number): Observable<AnalysisResponse> {
     return this.http.get<AnalysisResponse>('/api/analysis', { params: { days } });
+  }
+
+  litter(): Observable<LitterResponse> {
+    return this.http.get<LitterResponse>('/api/litterbox');
   }
 
   food(): Observable<Food> {

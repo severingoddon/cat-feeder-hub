@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { AnalysisResponse, FeederService, GRAMS_PER_BOWL, GRAMS_PER_PORTION } from '../feeder.service';
 import { UiService } from '../ui.service';
-import { isoDate, niceStep, pad, parseDate } from './chart';
+import { bar, isoDate, niceStep, pad, parseDate } from './chart';
 
 /** Ein Tag im Säulendiagramm, alles schon in Gramm. */
 interface Day {
@@ -46,12 +46,6 @@ const GAP = 2; // Oberflächen-Lücke zwischen gestapelten Segmenten
 const PAD = { top: 12, right: 8, bottom: 24, left: 36 };
 const CHART_HEIGHT = 210;
 const RHYTHM_ROW = 30;
-
-/** Säule mit 4px-Rundung oben, eckig an der Grundlinie. */
-function bar(x: number, y: number, w: number, h: number, round: boolean): string {
-  const r = round ? Math.min(4, h, w / 2) : 0;
-  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
-}
 
 @Component({
   selector: 'app-analysis-page',

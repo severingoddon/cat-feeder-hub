@@ -16,3 +16,7 @@ history.db*
 *.bak-*
 # Original-Fotos – verkleinerte Kopien liegen in web/public/cats
 pictures/
+
+# Katzenklo (UPET-Cloud): Zugangsdaten und Rohdaten
+litterbox.json
+litterbox-raw.json

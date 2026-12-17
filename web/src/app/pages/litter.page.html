@@ -1,0 +1,300 @@
+<header class="hero compact">
+  <p class="kicker">Das stille Örtchen der Chefs 🚽</p>
+  <h1>Gaggomat</h1>
+  <p class="sub">Wer war wann, wie lange und wie schwer</p>
+  <button class="round-btn refresh" (click)="load()" [class.spin]="loading()" aria-label="Neu laden">↻</button>
+</header>
+
+@if (error()) {
+  <div class="banner">{{ error() }}</div>
+}
+
+@if (loading() && !data()) {
+  <div class="loading">
+    <span>💩</span>
+    <p>Schaue kurz ins Kistchen …</p>
+  </div>
+}
+
+@if (fill(); as f) {
+  <section class="card now">
+    <svg class="box" viewBox="0 0 150 160" role="img" [attr.aria-label]="'Abfallbehälter zu ' + f.percent + ' Prozent voll'">
+      <ellipse class="shade" cx="75" cy="154" rx="60" ry="5" />
+      <path class="body" d="M14,74C14,30 40,8 75,8S136,30 136,74V144Q136,152 128,152H22Q14,152 14,144Z" />
+      <circle class="rim" cx="75" cy="62" r="41" />
+      <circle class="hole" cx="75" cy="62" r="34" />
+      <clipPath id="hole-clip"><circle cx="75" cy="62" r="34" /></clipPath>
+      <g clip-path="url(#hole-clip)">
+        <path class="litter" d="M38,80Q52,73 66,79T94,78T114,80V100H38Z" />
+        <text class="peek" x="75" y="77" text-anchor="middle">😼</text>
+      </g>
+      <rect class="drawer-bg" x="24" y="116" width="102" height="26" rx="8" />
+      <clipPath id="drawer-clip"><rect x="24" y="116" width="102" height="26" rx="8" /></clipPath>
+      <rect class="drawer-fill" clip-path="url(#drawer-clip)" x="24" y="116" [attr.width]="f.percent * 1.02" height="26" />
+      <line class="limit" [attr.x1]="24 + f.limitPercent * 1.02" [attr.x2]="24 + f.limitPercent * 1.02" y1="113" y2="145" />
+    </svg>
+
+    <div class="now-text">
+      <p class="live" [class.off]="status()?.online === false">
+        <span class="dot"></span>{{ status()?.name ?? 'Katzenklo' }} ist {{ status()?.online === false ? 'offline' : 'online' }}
+      </p>
+      <strong class="big">{{ f.percent }} %</strong>
+      <span>voll, {{ f.uses }} von {{ f.max }} Besuchen</span>
+      <p class="hint">
+        @if (f.due) {
+          Bitte leeren, die Chefs rümpfen die Nase 👃
+        } @else if (f.forecast) {
+          Leeren {{ f.forecast }} (noch {{ f.left }} Besuche)
+        } @else {
+          Noch {{ f.left }} Besuche bis zum Leeren. Eine Prognose gibt es nach dem ersten ganzen Tag.
+        }
+      </p>
+    </div>
+
+    <ul class="facts">
+      <li>🧹 zuletzt geputzt <strong>{{ time(stats().lastCleaned) }}</strong></li>
+      @if (status()?.deodorantDays !== null) { <li>🌸 Deo noch <strong>{{ status()?.deodorantDays }} Tage</strong></li> }
+      @if (status()?.cleanDelay; as delay) { <li>⏱️ putzt <strong>{{ duration(delay) }} min</strong> nach dem Besuch</li> }
+    </ul>
+  </section>
+}
+
+@if (alerts().length) {
+  <section class="card radar">
+    <h2>Gesundheits-Radar 🩺</h2>
+    <ul>
+      @for (a of alerts(); track $index) {
+        <li><span>{{ a.icon }}</span><p><strong>{{ a.cat.name }} {{ a.cat.symbol }}</strong> {{ a.text }}</p></li>
+      }
+    </ul>
+    <p class="hint">
+      Keine Diagnose, nur ein Hinweis aus den Klo-Daten. Presst eine Katze, ohne dass viel kommt, ist das ein Notfall: gleich zum Tierarzt.
+    </p>
+  </section>
+}
+
+@if (data()) {
+  <div class="ranges" role="group" aria-label="Zeitraum">
+    @for (r of ranges; track r) {
+      <button class="pill" [class.active]="range() === r" [attr.aria-pressed]="range() === r" (click)="setRange(r)">{{ r }} Tage</button>
+    }
+  </div>
+
+  <section class="throne" aria-label="Die Chefs">
+    @for (c of catCards(); track c.cat.id) {
+      <article class="chief" [class.king]="c.king" [style.--cat]="c.cat.color">
+        @if (c.king) { <span class="crown" title="Längste Zeit auf dem Thron">👑</span> }
+        <span class="medal" aria-hidden="true">{{ c.cat.symbol }}</span>
+        <h3>{{ c.cat.name }}</h3>
+        <strong>{{ c.today }}×</strong>
+        <small>heute{{ c.alert ? ' ❗' : '' }}</small>
+        <dl>
+          <div><dt>zuletzt</dt><dd>{{ c.last }}</dd></div>
+          <div><dt>Gewicht</dt><dd>{{ c.weight === null ? '–' : c.weight.toFixed(1) + ' kg' }}</dd></div>
+          <div><dt>Sitzung</dt><dd>{{ duration(c.duration) }} min</dd></div>
+          <div><dt>Thronzeit</dt><dd>{{ longDuration(c.total) }}</dd></div>
+        </dl>
+      </article>
+    }
+  </section>
+
+  <section class="tiles">
+    <div class="tile">
+      <span class="label">Besuche heute</span>
+      <strong>{{ stats().today }}</strong>
+      <small>{{ stats().todayUnknown ? 'plus ' + stats().todayUnknown + ' nicht erkannt' : 'alle erkannt' }}</small>
+    </div>
+    <div class="tile">
+      <span class="label">Schnitt pro Tag</span>
+      <strong>{{ stats().perDay === null ? '–' : stats().perDay!.toFixed(1) }}</strong>
+      <small>{{ stats().fullDays ? stats().fullDays + (stats().fullDays === 1 ? ' ganzer Tag' : ' ganze Tage') + ', ohne heute' : 'ab dem ersten ganzen Tag' }}</small>
+    </div>
+    <div class="tile">
+      <span class="label">Typische Sitzung</span>
+      <strong>{{ duration(stats().duration) }} min</strong>
+      <small>zusammen {{ longDuration(stats().throneTime) }} auf dem Thron</small>
+    </div>
+    <div class="tile">
+      <span class="label">Heute geputzt</span>
+      <strong>{{ stats().cleanedToday }}×</strong>
+      <small>und kein Danke gehört</small>
+    </div>
+  </section>
+
+  <section class="card">
+    <div #chartBox></div>
+    <h2>Besuche pro Tag</h2>
+    <p class="hint">nicht erkannt = das Klo konnte den Besuch keiner Katze zuordnen</p>
+
+    <ul class="legend">
+      @for (c of cats(); track c.id) {
+        <li><span class="swatch" [style.background]="c.color"></span>{{ c.name }}</li>
+      }
+      <li><span class="swatch" [style.background]="unknownColor"></span>nicht erkannt</li>
+    </ul>
+
+    @if (activeDay(); as d) {
+      <p class="readout" aria-live="polite">
+        <strong>{{ d.long }}: {{ d.total }} {{ d.total === 1 ? 'Besuch' : 'Besuche' }}</strong>
+        @for (p of d.parts; track p.key) {
+          <span><span class="dot" [style.background]="p.color"></span>{{ p.count }}</span>
+        }
+      </p>
+
+      <svg class="chart" [attr.width]="width()" [attr.height]="chartHeight" role="img" aria-label="Klobesuche pro Tag und Katze">
+        @for (t of yTicks(); track t.v) {
+          <line class="grid" [attr.x1]="pad.left" [attr.x2]="width() - pad.right" [attr.y1]="t.y" [attr.y2]="t.y" />
+          <text class="tick" [attr.x]="pad.left - 6" [attr.y]="t.y + 4" text-anchor="end">{{ t.v }}</text>
+        }
+        @for (c of columns(); track c.day) {
+          <g class="col" [class.dim]="d.day !== c.day">
+            @for (s of c.segments; track s.key) { <path [attr.d]="s.path" [style.fill]="s.color" /> }
+          </g>
+          @if (c.showLabel) {
+            <text class="tick" [class.strong]="d.day === c.day" [attr.x]="c.center" [attr.y]="chartHeight - 6" text-anchor="middle">{{ c.label }}</text>
+          }
+          <rect class="hit" [attr.x]="c.x" [attr.y]="pad.top" [attr.width]="c.band" [attr.height]="chartHeight - pad.top"
+                (mouseenter)="selectedDay.set(c.day)" (click)="selectedDay.set(c.day)" />
+        }
+      </svg>
+    } @else {
+      <p class="empty">Noch keine Besuche im Verlauf 🐾</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Die Gaggo-Uhr 🕰️</h2>
+    <p class="hint">24 Stunden rundherum, ein Ring pro Katze. Je kräftiger, desto mehr Betrieb.</p>
+
+    <ul class="legend">
+      @for (c of cats(); track c.id; let first = $first, last = $last) {
+        <li><span class="swatch" [style.background]="c.color"></span>{{ c.name }}{{ first ? ' (innen)' : last ? ' (aussen)' : '' }}</li>
+      }
+      <li><span class="swatch hand-key"></span>jetzt</li>
+    </ul>
+
+    <p class="readout" aria-live="polite">
+      @if (activeHour(); as h) {
+        <span class="dot" [style.background]="h.cat.color"></span>
+        <strong>{{ h.cat.name }}, {{ hours(h.hour) }}:</strong> {{ h.count }} {{ h.count === 1 ? 'Besuch' : 'Besuche' }}
+      } @else {
+        <span class="muted">Tippe auf ein Feld für Details</span>
+      }
+    </p>
+
+    <svg class="chart clock" [attr.viewBox]="'0 0 ' + clock.size + ' ' + clock.size" role="img" aria-label="Klobesuche nach Tageszeit und Katze">
+      @for (r of clockRings(); track r.cat.id) {
+        @for (c of r.cells; track c.id) {
+          <path class="cell" [class.none]="!c.count" [class.sel]="selectedHour() === c.id" [attr.d]="c.path"
+                [style.fill]="c.count ? c.cat.color : null" [style.fill-opacity]="c.opacity"
+                (mouseenter)="selectedHour.set(c.id)" (click)="selectedHour.set(c.id)" />
+        }
+      }
+      @for (l of clockLabels(); track l.h) {
+        <text class="tick" [class.strong]="l.strong" [attr.x]="l.x" [attr.y]="l.y" text-anchor="middle">{{ l.h }}</text>
+      }
+      <line class="hand" [attr.x1]="clockHand().x1" [attr.y1]="clockHand().y1" [attr.x2]="clockHand().x2" [attr.y2]="clockHand().y2" />
+      @if (rushHour(); as r) {
+        <text class="center-label" [attr.x]="clock.size / 2" [attr.y]="clock.size / 2 - 12" text-anchor="middle">Rushhour</text>
+        <text class="center-value" [attr.x]="clock.size / 2" [attr.y]="clock.size / 2 + 9" text-anchor="middle">{{ hours(r.hour).replace(' Uhr', '') }}</text>
+        <text class="center-label" [attr.x]="clock.size / 2" [attr.y]="clock.size / 2 + 25" text-anchor="middle">{{ r.count }} Besuche</text>
+      }
+    </svg>
+  </section>
+
+  <section class="card">
+    <h2>Gewichtskurve ⚖️</h2>
+    <p class="hint">Jeder Klogang ist auch ein Wiegen. Median pro Tag, jede Katze mit eigener Skala in kg.</p>
+
+    @for (w of weightCharts(); track w.cat.id) {
+      <div class="weight">
+        <p class="readout">
+          <span class="dot" [style.background]="w.cat.color"></span>
+          <strong>{{ w.cat.name }}</strong>
+          @if (w.active; as a) {
+            <span>{{ a.long }}: {{ a.value.toFixed(1) }} kg</span>
+          } @else {
+            <span>{{ w.latest.toFixed(1) }} kg</span>
+            @if (w.change !== null) { <span class="muted">{{ signed(w.change) }} im Zeitraum</span> }
+          }
+        </p>
+        <svg class="chart" [attr.width]="width()" [attr.height]="weightHeight" role="img" [attr.aria-label]="'Gewichtsverlauf ' + w.cat.name">
+          @for (t of w.ticks; track $index) {
+            <line class="grid" [attr.x1]="weightPad.left" [attr.x2]="width() - weightPad.right" [attr.y1]="t.y" [attr.y2]="t.y" />
+            <text class="tick" [attr.x]="weightPad.left - 6" [attr.y]="t.y + 4" text-anchor="end">{{ t.label }}</text>
+          }
+          <path class="line" [attr.d]="w.line" [style.stroke]="w.cat.color" />
+          @for (p of w.points; track p.id) {
+            <circle class="ring" [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="selectedWeight() === p.id ? 6 : 4.5" [style.fill]="w.cat.color" />
+            <circle class="hit" [attr.cx]="p.x" [attr.cy]="p.y" r="14" (mouseenter)="selectedWeight.set(p.id)" (click)="selectedWeight.set(p.id)" />
+          }
+          @if (dayAxis(); as a) {
+            <text class="tick" [attr.x]="weightPad.left" [attr.y]="weightHeight - 3">{{ a.first }}</text>
+            <text class="tick" [attr.x]="width() - weightPad.right" [attr.y]="weightHeight - 3" text-anchor="end">{{ a.last }}</text>
+          }
+        </svg>
+      </div>
+    } @empty {
+      <p class="empty">Noch niemand gewogen 🐾</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Kurzes Geschäft, langes Geschäft</h2>
+    <p class="hint">Jeder Punkt ist eine Sitzung, der helle Strich die typische Dauer (Median). Achse in Minuten.</p>
+
+    <p class="readout" aria-live="polite">
+      @if (activeVisit(); as v) {
+        <span class="dot" [style.background]="v.cat.color"></span>
+        <strong>{{ v.cat.name }}, {{ dayDate(v.visit.ts) }} {{ time(v.visit.ts) }}:</strong> {{ duration(v.visit.duration) }} min
+      } @else {
+        <span class="muted">Tippe auf einen Punkt für Details</span>
+      }
+    </p>
+
+    @if (durationChart(); as dc) {
+      <svg class="chart" [attr.width]="width()" [attr.height]="dc.height" role="img" aria-label="Dauer der Klobesuche pro Katze">
+        @for (t of dc.ticks; track t.label) {
+          <line class="grid" [attr.x1]="t.x" [attr.x2]="t.x" y1="0" [attr.y2]="dc.height - 20" />
+          <text class="tick" [attr.x]="t.x" [attr.y]="dc.height - 5" text-anchor="middle">{{ t.label }}</text>
+        }
+        @for (r of dc.rows; track r.cat.id) {
+          <text class="sym" x="4" [attr.y]="r.y + 6"><title>{{ r.cat.name }}</title>{{ r.cat.symbol }}</text>
+          @for (d of r.dots; track d.id) {
+            <circle class="ring" [attr.cx]="d.x" [attr.cy]="d.y" [attr.r]="selectedVisit() === d.id ? 7 : 5" [style.fill]="d.cat.color" />
+            <circle class="hit" [attr.cx]="d.x" [attr.cy]="d.y" r="11" (mouseenter)="selectedVisit.set(d.id)" (click)="selectedVisit.set(d.id)" />
+          }
+          @if (r.median !== null) {
+            <line class="median" [attr.x1]="r.median" [attr.x2]="r.median" [attr.y1]="r.y - 15" [attr.y2]="r.y + 15" />
+          }
+        }
+      </svg>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Sitzungsprotokoll 📜</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th>Wann</th><th>Wer</th><th>Dauer</th><th>Gewicht</th></tr></thead>
+        <tbody>
+          @for (v of log(); track v.id) {
+            <tr [class.unknown]="!v.who">
+              <td>{{ v.when }}</td>
+              <td>{{ v.who ? v.who.symbol + ' ' + v.who.name : '❔ nicht erkannt' }}</td>
+              <td>{{ duration(v.duration) }}</td>
+              <td>{{ v.weight === null ? '–' : v.weight.toFixed(1) + ' kg' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (visits().length > log().length) {
+      <button class="btn secondary more" (click)="moreLog()">Ältere Sitzungen zeigen</button>
+    }
+  </section>
+
+  <footer>
+    Verlauf seit {{ dayDate(data()!.since) }} · zuletzt abgeglichen {{ time(data()!.syncedAt) }}
+  </footer>
+}

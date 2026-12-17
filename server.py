@@ -8,7 +8,7 @@ wann sie wieder eingeschaltet werden muss (kurz nach der Essenszeit). Ein Hinter
 schaltet sie dann wieder ein – der Server muss dafür also laufen.
 
 Für die Schnauz-Analyse übernimmt ein zweiter Hintergrund-Task alle 15 min das Ausgabe-Protokoll aus der
-Tuya-Cloud nach history.db (siehe history.py).
+Tuya-Cloud nach history.db (siehe history.py). Ein dritter macht dasselbe für das Katzenklo (siehe litterbox.py).
 """
 
 import asyncio
@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import history
+import litterbox
 import tinytuya
 from feeder import DP_MANUAL_FEED, DP_MEAL_PLAN, Meal, connect, decode_plan, encode_plan, load_devices
 
@@ -39,6 +40,7 @@ OWN_WRITE_TTL = 120  # nach eigenem Schreiben dem lokalen Stand trauen, bis die 
 REENABLE_GRACE = timedelta(minutes=2)
 HISTORY_INTERVAL = 900  # Sekunden zwischen zwei Abgleichen mit dem Cloud-Log
 HISTORY_MAX_AGE = 300  # älter als das → die Analyse-Seite stösst selbst einen Abgleich an
+LITTER_RETRY = 60  # nach einem Fehler so lange nicht erneut bei der Katzenklo-Cloud anklopfen
 MAX_ANALYSIS_DAYS = 90
 GRAMS_PER_PORTION = 14  # 2 Näpfe à 7 g – gleiche Zahl wie im Frontend (feeder.service.ts)
 RATE_DAYS = 7  # Verbrauch für die Vorrats-Rechnung: Schnitt der letzten so vielen ganzen Tage
@@ -56,6 +58,8 @@ _cloud = tinytuya.Cloud()
 _plans: dict[str, tuple[float, bool, list[Meal]]] = {}  # key -> (ts, eigener_write, meals)
 _locks = {key: asyncio.Lock() for key in load_devices()}
 _history_lock = asyncio.Lock()
+_litter_lock = asyncio.Lock()
+_litter_failure: tuple[float, str] = (0.0, "")  # (ts, Fehlertext) des letzten gescheiterten Abgleichs
 
 
 def meal_id(m: Meal) -> str:
@@ -170,9 +174,35 @@ async def history_loop() -> None:
         await asyncio.sleep(HISTORY_INTERVAL)
 
 
+async def fresh_litter(max_age: float) -> str | None:
+    """Gleicht das Katzenklo ab, wenn der Stand älter als max_age ist. Gibt einen Fehlertext zurück, falls das scheitert."""
+    global _litter_failure
+    async with _litter_lock:
+        if time.time() - litterbox.last_sync() <= max_age:
+            return None
+        failed_at, message = _litter_failure
+        if time.time() - failed_at < LITTER_RETRY:
+            return message
+        try:
+            new = await asyncio.to_thread(litterbox.sync)
+        except Exception as e:  # Cloud nicht erreichbar → weiter mit dem Stand aus history.db
+            log.warning("Katzenklo abgleichen fehlgeschlagen: %s", e)
+            _litter_failure = (time.time(), str(e))
+            return str(e)
+    if new:
+        log.info("Katzenklo: %d neue Besuche", new)
+    return None
+
+
+async def litter_loop() -> None:
+    while True:
+        await fresh_litter(HISTORY_MAX_AGE)
+        await asyncio.sleep(HISTORY_INTERVAL)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(reenable_loop()), asyncio.create_task(history_loop())]
+    tasks = [asyncio.create_task(loop()) for loop in (reenable_loop, history_loop, litter_loop)]
     yield
     for task in tasks:
         task.cancel()
@@ -301,6 +331,15 @@ async def analysis(days: int = 30):
     current, feeders, error = await current_plans()
     result = await asyncio.to_thread(history.analysis, days, current)
     return {"now": datetime.now().isoformat(), "feeders": feeders, "error": sync_error or error, **result}
+
+
+@app.get("/api/litterbox")
+async def litter(days: int = MAX_ANALYSIS_DAYS):
+    """Katzenklo: Füllstand, Besuche pro Katze und Reinigungen (nur lesen)."""
+    days = max(1, min(days, MAX_ANALYSIS_DAYS))
+    error = await fresh_litter(HISTORY_MAX_AGE)
+    result = await asyncio.to_thread(litterbox.overview, days)
+    return {"now": datetime.now().isoformat(), "error": error, **result}
 
 
 class FoodIn(BaseModel):

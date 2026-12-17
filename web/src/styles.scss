@@ -20,6 +20,10 @@
   // Diagramm-Serien pro Automat (farbenblind-geprüft gegen --panel)
   --series-links: #c47f3f;
   --series-rechts: #3f93c4;
+  // Diagramm-Serien pro Katze (farbenblind-geprüft gegen --panel, alle Paare)
+  --cat-1: #d0853a;
+  --cat-2: #9b7be0;
+  --cat-3: #2fa08a;
   --shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
   --radius: 18px;
   --field-height: 44px; // Eingabefelder und Stepper gleich hoch
@@ -374,7 +378,7 @@ input {
 
 
 // ================================================================
-// Auswertungs-Seiten (Schnauz-Analyse, Futterkosten)
+// Auswertungs-Seiten (Schnauz-Analyse, Futterkosten, Gaggomat)
 // ================================================================
 
 // ---------- Kennzahlen ----------
