@@ -51,7 +51,7 @@ const GAP = 2;
 const CLOCK = { size: 320, inner: 56, ring: 25, gap: 4 };
 
 // Runde Heatmap: Winkel = Uhrzeit, aussen heute, innen die älteren Tage
-const HEAT = { days: 30, inner: 30, outer: 142, pixels: 640, slots: 288, rings: 56, hourBlur: 0.55, dayBlur: 13 };
+const HEAT = { days: 30, inner: 15, outer: 142, pixels: 640, slots: 288, rings: 56, hourBlur: 0.55, dayBlur: 13 };
 const HEAT_FLOOR = 3; // Rot erst ab etwa drei Besuchen kurz nacheinander – sonst wäre anfangs jeder einzelne rot
 /** Farbverlauf wie auf Wetter- und Verkehrskarten: [Anteil, Rot, Grün, Blau] */
 const HEAT_COLORS = [
