@@ -22,10 +22,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 import history
+import petkit
 
 CONFIG_FILE = Path(__file__).with_name("litterbox.json")
 RAW_FILE = Path(__file__).with_name("litterbox-raw.json")
@@ -33,6 +35,7 @@ RAW_FILE = Path(__file__).with_name("litterbox-raw.json")
 # messageType der Ereignisliste
 VISITS, DEVICE_EVENTS = 0, 1
 CLEANED = 31  # eventType, kommt jeweils kurz nach einem Besuch (aus den Daten abgeleitet, nicht dokumentiert)
+MIN_WEIGHT = 2.5  # kg; alle Katzen wiegen über 3 kg, darunter standen nur Pfoten drauf. Bleibt in der DB, zählt aber nicht als Besuch
 PAGE_SIZE = 30  # mehr liefert die Cloud nicht auf einmal
 MAX_PAGES = 200
 SYNC_OVERLAP = 3 * 86400  # so weit zurück nachlesen: Besuche lassen sich in der App nachträglich zuordnen
@@ -223,23 +226,44 @@ def _sync(client: UpetClient) -> int:
 
 
 def overview(days: int) -> dict:
-    """Alles für die Seite Gaggomat: Status, Katzen, Besuche und Reinigungen der letzten `days` Tage."""
-    def iso(ts: float) -> str:
-        return datetime.fromtimestamp(ts).isoformat(timespec="seconds")
+    """Alles für die Seite Gaggomat: beide Klos mit Status, dazu Katzen, Besuche und Reinigungen der letzten `days` Tage.
+
+    box sagt, welches Klo es war: "ubpet" oder "petkit". Die Katzen beider Klos werden über den Namen zusammengeführt.
+    """
+    def iso(ts: float | None) -> str | None:
+        return None if ts is None else datetime.fromtimestamp(ts).isoformat(timespec="seconds")
 
     since = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp() - (days - 1) * 86400
     with db() as con:
-        visits = con.execute("SELECT id, ts, cat, weight, duration FROM litter_visit WHERE ts >= ? ORDER BY ts", (since,)).fetchall()
-        cleanings = con.execute("SELECT ts FROM litter_event WHERE type = ? AND ts >= ? ORDER BY ts", (CLEANED, since)).fetchall()
+        own = con.execute("SELECT id, ts, cat, weight, duration FROM litter_visit WHERE ts >= ?", (since,)).fetchall()
+        cleaned = con.execute("SELECT ts FROM litter_event WHERE type = ? AND ts >= ?", (CLEANED, since)).fetchall()
         oldest = con.execute("SELECT MIN(ts) FROM litter_visit").fetchone()[0]
         status, cats, synced = (_meta(con, f"litter|{k}") for k in ("status", "cats", "synced"))
+    other = petkit.stored(since)
+    cats = json.loads(cats) if cats else []
+    # Eine Katze, die nur das PetKit kennt, bekommt eine eigene (negative) ID
+    ids = {c["name"].casefold(): c["id"] for c in cats}
+    for name in sorted({name for _, name, *_ in other["visits"] if name}):
+        if name.casefold() not in ids:
+            ids[name.casefold()] = -len(cats) - 1
+            cats.append({"id": ids[name.casefold()], "name": name})
+
+    visits = [("ubpet", i, ts, cat, w, d) for i, ts, cat, w, d in own]
+    visits += [("petkit", ts, ts, ids[name.casefold()] if name else None, w, d) for ts, name, w, d in other["visits"]]
+    visits.sort(key=lambda v: v[2])
+    cleanings = sorted([(ts, "ubpet") for ts, in cleaned] + [(ts, "petkit") for ts in other["cleanings"]])
     return {
-        "status": json.loads(status) if status else None,
-        "cats": json.loads(cats) if cats else [],
-        "visits": [{"id": i, "ts": iso(ts), "cat": cat, "weight": w, "duration": d} for i, ts, cat, w, d in visits],
-        "cleanings": [iso(ts) for ts, in cleanings],
-        "since": iso(oldest) if oldest else None,
-        "syncedAt": iso(float(synced)) if synced else None,
+        "boxes": {
+            "ubpet": {"status": json.loads(status) if status else None, "since": iso(oldest),
+                      "syncedAt": iso(float(synced)) if synced else None},
+            "petkit": {"status": other["status"], "since": iso(other["oldest"]), "syncedAt": iso(other["synced"])},
+        },
+        "cats": cats,
+        "visits": [{"id": f"{box}-{i}", "box": box, "ts": iso(ts), "cat": cat, "weight": w, "duration": d}
+                   for box, i, ts, cat, w, d in visits if w is None or w >= MIN_WEIGHT],
+        # Das UBPet zählt auch Pfoten als Nutzung, darum braucht die Prognose fürs Leeren alle Einträge
+        "usesPerDay": Counter(iso(ts)[:10] for _, ts, *_ in own),
+        "cleanings": [{"ts": iso(ts), "box": box} for ts, box in cleanings],
     }
 
 

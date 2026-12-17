@@ -1,4 +1,4 @@
-# Design System – Schnauz-Buffet
+# Design System – Schnauz Manager
 
 Farbschema **„Erde“** (dunkel, warm), Palette von colorhunt: `#2C3639` `#3F4E4F` `#A27B5C` `#DCD7C9`.
 Alle Farben sind CSS-Variablen in `web/src/styles.scss`. **Nie Hex-Werte direkt in Komponenten** – immer `var(--…)`.
@@ -24,6 +24,8 @@ Alle Farben sind CSS-Variablen in `web/src/styles.scss`. **Nie Hex-Werte direkt 
 | `--danger-bg` / `--danger` | `#4a2f2c` / `#f2b8ae` | Fehlerbanner |
 | `--series-links` / `--series-rechts` | `#c47f3f` / `#3f93c4` | Diagramme: Farbe pro Automat (farbenblind-geprüft gegen `--panel`). Nur für Datenmarken, nie für Text |
 | `--cat-1` / `--cat-2` / `--cat-3` | `#d0853a` / `#9b7be0` / `#2fa08a` | Diagramme im Gaggomat: Farbe pro Katze, Apollon ☀️, Artemis 🌙, Orion ✨ (farbenblind-geprüft gegen `--panel`). Nur für Datenmarken, nie für Text. Nicht erkannte Besuche: `--muted` |
+| Punktform (`mark()` in `litter.page.ts`) | ● Kreis = PetKit, ◆ Raute = UBPet | Diagramme im Gaggomat: Die Form sagt, welches Klo, die Farbe, welche Katze. Katzenfarben ohne Klo-Bezug darum als Quadrat (`.swatch`), nicht als Punkt |
+| `HEAT_COLORS` (in `litter.page.ts`) | Dunkelblau → Blau → Cyan → Grün → Gelb → Orange → Rot | Runde Heatmap im Gaggomat, wie auf Wetterkarten: wenige bis viele Besuche. Nur dort verwenden; genaue Zahlen gibt es beim Antippen |
 
 ## Regeln
 

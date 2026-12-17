@@ -20,3 +20,7 @@ pictures/
 # Katzenklo (UPET-Cloud): Zugangsdaten und Rohdaten
 litterbox.json
 litterbox-raw.json
+
+# PetKit-Klo (PetKit-Cloud): Zugangsdaten und Rohdaten
+petkit.json
+petkit-raw.json

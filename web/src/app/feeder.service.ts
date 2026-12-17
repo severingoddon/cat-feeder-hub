@@ -105,32 +105,49 @@ export interface Supply {
   error: string | null;
 }
 
+export type LitterBox = 'petkit' | 'ubpet';
+
 export interface LitterVisit {
-  id: number;
+  id: string;
+  box: LitterBox;
   ts: string; // Pi-Zeit
   cat: number | null; // null = vom Klo nicht erkannt
   weight: number | null; // kg
   duration: number; // Sekunden
 }
 
-/** Katzenklo, vom Backend alle 15 min aus der UPET-Cloud übernommen. */
-export interface LitterResponse {
-  now: string;
-  status: {
-    name: string | null;
-    online: boolean | null;
-    uses: number | null; // Besuche seit dem letzten Leeren
-    usesMax: number | null;
-    usesAlert: number | null; // ab hier meldet das Klo „voll“
-    deodorantDays: number | null;
-    cleanDelay: number | null; // Sekunden zwischen Besuch und Reinigung
-  } | null;
-  cats: { id: number; name: string }[];
-  visits: LitterVisit[]; // aufsteigend nach Zeit
-  cleanings: string[];
+interface LitterSource<Status> {
+  status: Status | null;
   since: string | null;
   syncedAt: string | null;
   error: string | null;
+}
+
+/** Beide Katzenklos, vom Backend alle 15 min aus der UPET- und der PetKit-Cloud übernommen. */
+export interface LitterResponse {
+  now: string;
+  boxes: {
+    ubpet: LitterSource<{
+      name: string | null;
+      online: boolean | null;
+      uses: number | null; // Besuche seit dem letzten Leeren
+      usesMax: number | null;
+      usesAlert: number | null; // ab hier meldet das Klo „voll“
+      deodorantDays: number | null;
+      cleanDelay: number | null; // Sekunden zwischen Besuch und Reinigung
+    }>;
+    petkit: LitterSource<{
+      name: string | null;
+      online: boolean | null;
+      boxFull: boolean | null; // einen Füllstand in Prozent liefert das PetKit nicht
+      sandLack: boolean | null;
+      sandKg: number | null;
+    }>;
+  };
+  cats: { id: number; name: string }[];
+  visits: LitterVisit[]; // aufsteigend nach Zeit, ohne Einträge unter 2,5 kg
+  usesPerDay: Record<string, number>; // alle Nutzungen des UBPet, wie das Klo sie zählt
+  cleanings: { ts: string; box: LitterBox }[]; // aufsteigend nach Zeit
 }
 
 @Injectable({ providedIn: 'root' })

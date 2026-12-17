@@ -1,4 +1,4 @@
-"""Backend für die Schnauz-Buffet-Webapp.
+"""Backend für die Webapp «Schnauz Manager».
 
     .venv/bin/uvicorn server:app --host 127.0.0.1 --port 8000   # Entwicklung (Angular via ng serve)
     .venv/bin/uvicorn server:app --host 0.0.0.0 --port 8000     # Betrieb: liefert auch web/dist aus
@@ -8,7 +8,8 @@ wann sie wieder eingeschaltet werden muss (kurz nach der Essenszeit). Ein Hinter
 schaltet sie dann wieder ein – der Server muss dafür also laufen.
 
 Für die Schnauz-Analyse übernimmt ein zweiter Hintergrund-Task alle 15 min das Ausgabe-Protokoll aus der
-Tuya-Cloud nach history.db (siehe history.py). Ein dritter macht dasselbe für das Katzenklo (siehe litterbox.py).
+Tuya-Cloud nach history.db (siehe history.py). Ein dritter macht dasselbe für die Katzenklos
+(siehe litterbox.py und petkit.py).
 """
 
 import asyncio
@@ -30,6 +31,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import history
 import litterbox
+import petkit
 import tinytuya
 from feeder import DP_MANUAL_FEED, DP_MEAL_PLAN, Meal, connect, decode_plan, encode_plan, load_devices
 
@@ -58,8 +60,9 @@ _cloud = tinytuya.Cloud()
 _plans: dict[str, tuple[float, bool, list[Meal]]] = {}  # key -> (ts, eigener_write, meals)
 _locks = {key: asyncio.Lock() for key in load_devices()}
 _history_lock = asyncio.Lock()
-_litter_lock = asyncio.Lock()
-_litter_failure: tuple[float, str] = (0.0, "")  # (ts, Fehlertext) des letzten gescheiterten Abgleichs
+_litter_boxes = {"ubpet": litterbox, "petkit": petkit}
+_litter_locks = {box: asyncio.Lock() for box in _litter_boxes}
+_litter_failures: dict[str, tuple[float, str]] = {}  # Klo -> (ts, Fehlertext) des letzten gescheiterten Abgleichs
 
 
 def meal_id(m: Meal) -> str:
@@ -174,29 +177,37 @@ async def history_loop() -> None:
         await asyncio.sleep(HISTORY_INTERVAL)
 
 
-async def fresh_litter(max_age: float) -> str | None:
-    """Gleicht das Katzenklo ab, wenn der Stand älter als max_age ist. Gibt einen Fehlertext zurück, falls das scheitert."""
-    global _litter_failure
-    async with _litter_lock:
-        if time.time() - litterbox.last_sync() <= max_age:
+async def fresh_litter(box: str, max_age: float) -> str | None:
+    """Gleicht ein Katzenklo ab, wenn der Stand älter als max_age ist. Gibt einen Fehlertext zurück, falls das scheitert."""
+    source = _litter_boxes[box]
+    if source is petkit and not petkit.configured():  # das zweite Klo ist optional
+        return None
+    async with _litter_locks[box]:
+        if time.time() - source.last_sync() <= max_age:
             return None
-        failed_at, message = _litter_failure
+        failed_at, message = _litter_failures.get(box, (0.0, ""))
         if time.time() - failed_at < LITTER_RETRY:
             return message
         try:
-            new = await asyncio.to_thread(litterbox.sync)
+            new = await asyncio.to_thread(source.sync)
         except Exception as e:  # Cloud nicht erreichbar → weiter mit dem Stand aus history.db
-            log.warning("Katzenklo abgleichen fehlgeschlagen: %s", e)
-            _litter_failure = (time.time(), str(e))
-            return str(e)
+            log.warning("Katzenklo %s abgleichen fehlgeschlagen: %s", box, e)
+            message = str(e) or type(e).__name__
+            _litter_failures[box] = (time.time(), message)
+            return message
     if new:
-        log.info("Katzenklo: %d neue Besuche", new)
+        log.info("Katzenklo %s: %d neue Besuche", box, new)
     return None
+
+
+async def fresh_litters() -> dict[str, str | None]:
+    errors = await asyncio.gather(*(fresh_litter(box, HISTORY_MAX_AGE) for box in _litter_boxes))
+    return dict(zip(_litter_boxes, errors))
 
 
 async def litter_loop() -> None:
     while True:
-        await fresh_litter(HISTORY_MAX_AGE)
+        await fresh_litters()
         await asyncio.sleep(HISTORY_INTERVAL)
 
 
@@ -335,11 +346,13 @@ async def analysis(days: int = 30):
 
 @app.get("/api/litterbox")
 async def litter(days: int = MAX_ANALYSIS_DAYS):
-    """Katzenklo: Füllstand, Besuche pro Katze und Reinigungen (nur lesen)."""
+    """Beide Katzenklos: Status, Besuche pro Katze und Reinigungen (nur lesen)."""
     days = max(1, min(days, MAX_ANALYSIS_DAYS))
-    error = await fresh_litter(HISTORY_MAX_AGE)
+    errors = await fresh_litters()
     result = await asyncio.to_thread(litterbox.overview, days)
-    return {"now": datetime.now().isoformat(), "error": error, **result}
+    for box, error in errors.items():
+        result["boxes"][box]["error"] = error
+    return {"now": datetime.now().isoformat(), **result}
 
 
 class FoodIn(BaseModel):

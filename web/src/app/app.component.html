@@ -6,7 +6,7 @@
 
 <div class="scrim" [class.open]="menuOpen()" (click)="closeMenu()"></div>
 <nav id="drawer" class="drawer" [class.open]="menuOpen()" aria-label="Hauptmenü" [attr.inert]="menuOpen() ? null : ''">
-  <h2>Schnauz-Buffet 🐾</h2>
+  <h2>Schnauz Manager 🐾</h2>
   <a class="nav-item" routerLink="/" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()">
     <span class="ico">🍽️</span>
     <span>Heute auf der Karte<small>Aussetzen &amp; füttern</small></span>

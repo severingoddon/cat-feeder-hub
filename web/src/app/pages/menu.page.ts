@@ -80,7 +80,7 @@ export class MenuPage {
     const h = this.now().getHours();
     if (h < 5) return 'Psst, die Chefs schlafen 🌙';
     if (h < 11) return 'Guten Morgen, Futterpersonal ☀️';
-    if (h < 17) return 'Mittagsschicht im Schnauz-Buffet 🍽️';
+    if (h < 17) return 'Mittagsschicht beim Schnauz Manager 🍽️';
     if (h < 22) return 'Guten Abend, ihr Lieblingsmenschen 💕';
     return 'Spätschicht – noch ein Snack? 🌙';
   });

@@ -1,6 +1,6 @@
 <div align="center">
 
-# Cat Feeder Hub 🐾
+# Schnauz Manager 🐾
 
 **A self-hosted control center for two Tuya-based cat feeders and a smart litter box: feeding schedules, consumption analysis, food costs, supply planning and litter box insights.**
 
@@ -22,9 +22,9 @@ Feeders reverse-engineered from the vendor app and controlled locally over Wi-Fi
 
 We have three cats and two Oneisall PFD-002 PRO IR feeders. The vendor app can set a schedule, but it can't answer the questions we actually had: *Did they get fed today? How much do they eat? What does the food cost, and when do we need to order more?*
 
-Cat Feeder Hub answers those questions. It is a mobile-first web app (installed on the iPhone home screen) backed by a small FastAPI service. The service talks to the feeders **directly over the local network**, and uses the Tuya cloud only where the devices give it no choice.
+Schnauz Manager answers those questions. It is a mobile-first web app (installed on the iPhone home screen) backed by a small FastAPI service. The service talks to the feeders **directly over the local network**, and uses the Tuya cloud only where the devices give it no choice.
 
-A self-cleaning UBPet C41 litter box joined later. Its page, the *Gaggomat*, shows who went when, for how long and at what weight. It is read-only and gets its data from the vendor's cloud.
+A self-cleaning UBPet C41 litter box joined later. Its page, the *Gaggomat*, shows who went when, for how long and at what weight. A PetKit Pura Max 2 shares the page: numbers are combined, and every chart can be broken down by box. Both are read-only and get their data from the vendors' clouds.
 
 The app runs only in the home network. The UI is in German, and the page names below are given as they appear in the app.
 
@@ -53,8 +53,9 @@ The app runs only in the home network. The UI is in German, and the page names b
 - **Projection** of when food runs out and the latest day to order, with a reminder 7 days ahead
 
 ### Litter box (`/gaggomat`)
-- Fill level of the UBPet C41 and a forecast of when to empty it
-- Visits, duration and **weight per cat**, a 24-hour clock of busy times and a visit log
+- Both litter boxes combined or one at a time (circle = PetKit, diamond = UBPet)
+- Fill level of the UBPet C41 and a forecast of when to empty it; bin and litter status of the PetKit Pura Max 2
+- Visits, duration and **weight per cat**, a 24-hour clock and a 30-day heatmap of busy times, and a visit log
 - Health hints when a cat goes unusually often, isn't seen for a day or changes weight
 
 ## Architecture
@@ -74,6 +75,8 @@ flowchart LR
     feeders -.->|reports| cloud
     server -->|"read: visits, fill level<br/>every 15 min"| upet["UPET Cloud"]
     litter["Litter box<br/>UBPet C41"] -.->|reports| upet
+    server -->|"read: visits, status<br/>every 15 min"| petkitcloud["PetKit Cloud"]
+    petkit["Litter box<br/>PetKit Pura Max 2"] -.->|reports| petkitcloud
 ```
 
 ### Engineering highlights
@@ -86,7 +89,7 @@ flowchart LR
 | **Skipping meals** | The device has no "skip once" option. Skipping disables the meal, and a background task re-enables it about 2 minutes after the scheduled time. The state survives restarts. |
 | **Own history** | The Tuya cloud keeps the dispense log only for a limited time. A background task copies it into SQLite every 15 minutes. Each dispense is matched against the plan that was valid at that moment, allowing for a ±1 h device clock offset after daylight-saving changes, to tell scheduled feeds from manual ones. |
 | **Supply forecast** | Stock now = last count + deliveries since − food dispensed since. The forecast is cautious and uses the larger of the current plan and the 7-day average. |
-| **Litter box data** | The UPET cloud has no official API. `litterbox.py` is a small read-only client with signed requests, based on what the [upet-hass](https://github.com/CrazzyBerg/upet-hass) project documents. It copies visits and cleanings into SQLite, so the history stays available locally. |
+| **Litter box data** | The UPET cloud has no official API. `litterbox.py` is a small read-only client with signed requests, based on what the [upet-hass](https://github.com/CrazzyBerg/upet-hass) project documents. It copies visits and cleanings into SQLite, so the history stays available locally. `petkit.py` does the same for the PetKit box, using [pypetkitapi](https://pypi.org/project/pypetkitapi/). |
 | **CSRF protection** | The API is LAN-only and has no login. Middleware rejects cross-site write requests, so a website opened on a phone in the same network can't trigger feeding. |
 | **Home-screen app updates** | `index.html` is served with `no-cache` and hashed assets as immutable. The app checks for a new build whenever it becomes visible and reloads itself. |
 | **Frontend** | Angular 19 with standalone components and signals. Charts are hand-written SVG without a chart library. A small design system ("Erde") is documented in [DESIGN.md](DESIGN.md). |
@@ -97,18 +100,19 @@ flowchart LR
 |---|---|
 | **Backend** | Python, FastAPI, Uvicorn, tinytuya, SQLite |
 | **Frontend** | Angular 19, TypeScript, SCSS, SVG charts |
-| **Devices** | Oneisall PFD-002 PRO IR (Tuya category `cwwsq`), Tuya Cloud IoT Core; UBPet C41 litter box, UPET cloud |
+| **Devices** | Oneisall PFD-002 PRO IR (Tuya category `cwwsq`), Tuya Cloud IoT Core; UBPet C41 litter box, UPET cloud; PetKit Pura Max 2 litter box, PetKit cloud |
 | **Hosting** | Raspberry Pi, systemd |
 | **Analysis** | mitmproxy |
 
 ## Project structure
 
 ```
-cat-feeder-hub/
+schnauz-manager/
 ├── server.py               # FastAPI: API, background tasks, serves the Angular build
 ├── feeder.py               # Tuya device logic and CLI (status, plan, enable, disable, feed)
 ├── history.py              # Dispense history, food settings, supply (SQLite)
 ├── litterbox.py            # Litter box: UPET cloud client, sync and analysis data
+├── petkit.py               # Second litter box: PetKit cloud sync
 ├── feeders.example.json    # Template for device IDs, IPs and local keys
 ├── web/                    # Angular frontend (mobile first)
 ├── DESIGN.md               # Colour and UI guidelines
@@ -129,7 +133,7 @@ cp feeders.example.json feeders.json          # then fill in IDs, IPs and local 
 .venv/bin/python feeder.py plan links         # check the connection
 ```
 
-The litter box is optional and needs a `litterbox.json`, see [Operations](docs/OPERATIONS.md). Without it, only the Gaggomat page stays empty.
+The litter box is optional and needs a `litterbox.json`, see [Operations](docs/OPERATIONS.md). Without it, the Gaggomat page has no UBPet data. The PetKit box is optional too and needs a `petkit.json`.
 
 Run backend and frontend:
 
@@ -140,7 +144,7 @@ cd web && npm install && npx ng serve         # http://localhost:4200, proxies /
 
 > ⚠️ Don't run a development instance while the Pi is running and meals are skipped. Otherwise two instances switch them back on.
 
-`feeders.json`, `tinytuya.json`, `litterbox.json` and `history.db` contain secrets or personal data and are gitignored.
+`feeders.json`, `tinytuya.json`, `litterbox.json`, `petkit.json` and `history.db` contain secrets or personal data and are gitignored.
 
 ## Documentation
 

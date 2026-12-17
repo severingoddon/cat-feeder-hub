@@ -1,3 +1,13 @@
+<ng-template #markTpl let-box let-color="color">
+  <svg class="mark" viewBox="0 0 12 12" aria-hidden="true"><path [attr.d]="mark(box, 6, 6, 4.5)" [style.fill]="color" /></svg>
+</ng-template>
+
+<ng-template #splitTpl let-parts>
+  @for (p of parts; track p.key) {
+    <span class="part" [attr.title]="p.key" [attr.aria-label]="p.key + ': ' + p.count"><ng-container [ngTemplateOutlet]="markTpl" [ngTemplateOutletContext]="{ $implicit: p.box, color: p.color }" />{{ p.count }}</span>
+  }
+</ng-template>
+
 <header class="hero compact">
   <p class="kicker">Das stille Örtchen der Chefs 🚽</p>
   <h1>Gaggomat</h1>
@@ -36,7 +46,7 @@
 
     <div class="now-text">
       <p class="live" [class.off]="status()?.online === false">
-        <span class="dot"></span>{{ status()?.name ?? 'Katzenklo' }} ist {{ status()?.online === false ? 'offline' : 'online' }}
+        <span class="dot"></span>{{ status()?.name ?? 'Katzenklo' }} (UBPet) ist {{ status()?.online === false ? 'offline' : 'online' }}
       </p>
       <strong class="big">{{ f.percent }} %</strong>
       <span>voll, {{ f.uses }} von {{ f.max }} Besuchen</span>
@@ -52,9 +62,23 @@
     </div>
 
     <ul class="facts">
-      <li>🧹 zuletzt geputzt <strong>{{ time(stats().lastCleaned) }}</strong></li>
+      <li>🧹 zuletzt geputzt <strong>{{ time(lastCleaned('ubpet')) }}</strong></li>
       @if (status()?.deodorantDays !== null) { <li>🌸 Deo noch <strong>{{ status()?.deodorantDays }} Tage</strong></li> }
       @if (status()?.cleanDelay; as delay) { <li>⏱️ putzt <strong>{{ duration(delay) }} min</strong> nach dem Besuch</li> }
+    </ul>
+  </section>
+}
+
+@if (petkit(); as p) {
+  <section class="card petkit">
+    <p class="live" [class.off]="p.online === false">
+      <span class="dot"></span>{{ p.name ?? 'Katzenklo' }} (PetKit) ist {{ p.online === false ? 'offline' : 'online' }}
+    </p>
+    <ul class="facts">
+      @if (p.boxFull !== null) { <li>🗑️ Behälter <strong>{{ p.boxFull ? 'voll, bitte leeren' : 'hat noch Platz' }}</strong></li> }
+      @if (p.sandLack) { <li>🏖️ Streu <strong>bitte nachfüllen</strong></li> }
+      @else if (p.sandKg) { <li>🏖️ Streu <strong>{{ p.sandKg.toFixed(1) }} kg</strong></li> }
+      <li>🧹 zuletzt geputzt <strong>{{ time(lastCleaned('petkit')) }}</strong></li>
     </ul>
   </section>
 }
@@ -80,6 +104,13 @@
     }
   </div>
 
+  <div class="ranges" role="group" aria-label="Katzenklo">
+    <button class="pill" [class.active]="box() === 'both'" [attr.aria-pressed]="box() === 'both'" (click)="setBox('both')">Beide Klos</button>
+    @for (b of boxes; track b.key) {
+      <button class="pill" [class.active]="box() === b.key" [attr.aria-pressed]="box() === b.key" (click)="setBox(b.key)"><ng-container [ngTemplateOutlet]="markTpl" [ngTemplateOutletContext]="{ $implicit: b.key, color: 'currentColor' }" />{{ b.label }}</button>
+    }
+  </div>
+
   <section class="throne" aria-label="Die Chefs">
     @for (c of catCards(); track c.cat.id) {
       <article class="chief" [class.king]="c.king" [style.--cat]="c.cat.color">
@@ -93,6 +124,7 @@
           <div><dt>Gewicht</dt><dd>{{ c.weight === null ? '–' : c.weight.toFixed(1) + ' kg' }}</dd></div>
           <div><dt>Sitzung</dt><dd>{{ duration(c.duration) }} min</dd></div>
           <div><dt>Thronzeit</dt><dd>{{ longDuration(c.total) }}</dd></div>
+          <div><dt>Wo</dt><dd class="where"><ng-container [ngTemplateOutlet]="splitTpl" [ngTemplateOutletContext]="{ $implicit: c.split }" /></dd></div>
         </dl>
       </article>
     }
@@ -124,21 +156,20 @@
   <section class="card">
     <div #chartBox></div>
     <h2>Besuche pro Tag</h2>
-    <p class="hint">nicht erkannt = das Klo konnte den Besuch keiner Katze zuordnen</p>
+    <p class="hint">nicht erkannt = das Klo konnte den Besuch keiner Katze zuordnen. Unter 2,5 kg zählt nicht, das waren nur Pfoten 🐾</p>
 
     <ul class="legend">
       @for (c of cats(); track c.id) {
         <li><span class="swatch" [style.background]="c.color"></span>{{ c.name }}</li>
       }
       <li><span class="swatch" [style.background]="unknownColor"></span>nicht erkannt</li>
+      @for (b of boxes; track b.key) { <li><ng-container [ngTemplateOutlet]="markTpl" [ngTemplateOutletContext]="{ $implicit: b.key, color: 'var(--muted)' }" />{{ b.label }}</li> }
     </ul>
 
     @if (activeDay(); as d) {
       <p class="readout" aria-live="polite">
         <strong>{{ d.long }}: {{ d.total }} {{ d.total === 1 ? 'Besuch' : 'Besuche' }}</strong>
-        @for (p of d.parts; track p.key) {
-          <span><span class="dot" [style.background]="p.color"></span>{{ p.count }}</span>
-        }
+        <ng-container [ngTemplateOutlet]="splitTpl" [ngTemplateOutletContext]="{ $implicit: d.split }" />
       </p>
 
       <svg class="chart" [attr.width]="width()" [attr.height]="chartHeight" role="img" aria-label="Klobesuche pro Tag und Katze">
@@ -175,8 +206,9 @@
 
     <p class="readout" aria-live="polite">
       @if (activeHour(); as h) {
-        <span class="dot" [style.background]="h.cat.color"></span>
+        <span class="swatch" [style.background]="h.cat.color"></span>
         <strong>{{ h.cat.name }}, {{ hours(h.hour) }}:</strong> {{ h.count }} {{ h.count === 1 ? 'Besuch' : 'Besuche' }}
+        <ng-container [ngTemplateOutlet]="splitTpl" [ngTemplateOutletContext]="{ $implicit: h.split }" />
       } @else {
         <span class="muted">Tippe auf ein Feld für Details</span>
       }
@@ -202,20 +234,64 @@
     </svg>
   </section>
 
+  @if (heatDays().length; as n) {
+    <section class="card">
+      <h2>Die Gaggo-Heatmap 🔥</h2>
+      <p class="hint">
+        Wann brennt die Hütte? Rundherum die Uhrzeit, aussen heute, nach innen die älteren Tage.
+        {{ n < 30 ? (n === 1 ? 'Bisher 1 Tag' : 'Bisher ' + n + ' Tage') + ', wächst mit bis 30.' : 'Die letzten 30 Tage.' }}
+      </p>
+
+      <ul class="legend">
+        <li>wenige <span class="heat-scale" [style.background]="heatScale"></span> viele Besuche</li>
+      </ul>
+
+      <p class="readout" aria-live="polite">
+        @if (activeHeat(); as a) {
+          <strong>{{ hours(a.hour) }}: {{ a.count }} {{ a.count === 1 ? 'Besuch' : 'Besuche' }}</strong>
+          <ng-container [ngTemplateOutlet]="splitTpl" [ngTemplateOutletContext]="{ $implicit: a.split }" />
+        } @else {
+          <span class="muted">Tippe auf eine Uhrzeit für Details</span>
+        }
+      </p>
+
+      <div class="heat">
+        <canvas #heatCanvas [attr.width]="heatPixels" [attr.height]="heatPixels"></canvas>
+        <svg class="chart" [attr.viewBox]="'0 0 ' + clock.size + ' ' + clock.size" role="img" aria-label="Heatmap der Klobesuche nach Uhrzeit und Tag"
+             (pointerdown)="pickHeat($event)" (pointermove)="pickHeat($event)">
+          @for (r of heatRings; track r) { <circle class="web" [attr.cx]="clock.size / 2" [attr.cy]="clock.size / 2" [attr.r]="r" /> }
+          @for (l of heatLabels(); track l.h) {
+            <line class="web" [attr.x1]="l.x1" [attr.y1]="l.y1" [attr.x2]="l.x2" [attr.y2]="l.y2" />
+            <text class="tick" [class.strong]="l.strong" [attr.x]="l.x" [attr.y]="l.y" text-anchor="middle">{{ l.h }}</text>
+          }
+          @if (activeHeat(); as a) { <path class="pick" [attr.d]="a.path" /> }
+          <text class="center" [attr.x]="clock.size / 2" [attr.y]="clock.size / 2 + 10" text-anchor="middle">💩</text>
+        </svg>
+      </div>
+    </section>
+  }
+
   <section class="card">
     <h2>Gewichtskurve ⚖️</h2>
-    <p class="hint">Jeder Klogang ist auch ein Wiegen. Median pro Tag, jede Katze mit eigener Skala in kg.</p>
+    <p class="hint">Jeder Klogang ist auch ein Wiegen. Median pro Tag, jede Katze mit eigener Skala in kg. Jedes Klo hat seine eigene Waage und darum seine eigene Linie.</p>
+
+    <ul class="legend">
+      @for (b of boxes; track b.key) { <li><ng-container [ngTemplateOutlet]="markTpl" [ngTemplateOutletContext]="{ $implicit: b.key, color: 'var(--muted)' }" />{{ b.label }}</li> }
+    </ul>
 
     @for (w of weightCharts(); track w.cat.id) {
       <div class="weight">
         <p class="readout">
-          <span class="dot" [style.background]="w.cat.color"></span>
+          <span class="swatch" [style.background]="w.cat.color"></span>
           <strong>{{ w.cat.name }}</strong>
           @if (w.active; as a) {
-            <span>{{ a.long }}: {{ a.value.toFixed(1) }} kg</span>
+            <span class="part"><ng-container [ngTemplateOutlet]="markTpl" [ngTemplateOutletContext]="{ $implicit: a.box, color: w.cat.color }" />{{ a.long }}: {{ a.value.toFixed(1) }} kg</span>
           } @else {
-            <span>{{ w.latest.toFixed(1) }} kg</span>
-            @if (w.change !== null) { <span class="muted">{{ signed(w.change) }} im Zeitraum</span> }
+            @for (s of w.series; track s.box) {
+              <span class="part"><ng-container [ngTemplateOutlet]="markTpl" [ngTemplateOutletContext]="{ $implicit: s.box, color: w.cat.color }" />{{ s.latest.toFixed(1) }} kg
+                @if (s.change !== null) { <span class="muted">{{ signed(s.change) }}</span> }
+              </span>
+            }
           }
         </p>
         <svg class="chart" [attr.width]="width()" [attr.height]="weightHeight" role="img" [attr.aria-label]="'Gewichtsverlauf ' + w.cat.name">
@@ -223,9 +299,9 @@
             <line class="grid" [attr.x1]="weightPad.left" [attr.x2]="width() - weightPad.right" [attr.y1]="t.y" [attr.y2]="t.y" />
             <text class="tick" [attr.x]="weightPad.left - 6" [attr.y]="t.y + 4" text-anchor="end">{{ t.label }}</text>
           }
-          <path class="line" [attr.d]="w.line" [style.stroke]="w.cat.color" />
+          @for (s of w.series; track s.box) { <path class="line" [class.dashed]="s.box === 'ubpet'" [attr.d]="s.line" [style.stroke]="w.cat.color" /> }
           @for (p of w.points; track p.id) {
-            <circle class="ring" [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="selectedWeight() === p.id ? 6 : 4.5" [style.fill]="w.cat.color" />
+            <path class="ring" [attr.d]="mark(p.box, p.x, p.y, selectedWeight() === p.id ? 6 : 4.5)" [style.fill]="w.cat.color" />
             <circle class="hit" [attr.cx]="p.x" [attr.cy]="p.y" r="14" (mouseenter)="selectedWeight.set(p.id)" (click)="selectedWeight.set(p.id)" />
           }
           @if (dayAxis(); as a) {
@@ -243,9 +319,13 @@
     <h2>Kurzes Geschäft, langes Geschäft</h2>
     <p class="hint">Jeder Punkt ist eine Sitzung, der helle Strich die typische Dauer (Median). Achse in Minuten.</p>
 
+    <ul class="legend">
+      @for (b of boxes; track b.key) { <li><ng-container [ngTemplateOutlet]="markTpl" [ngTemplateOutletContext]="{ $implicit: b.key, color: 'var(--muted)' }" />{{ b.label }}</li> }
+    </ul>
+
     <p class="readout" aria-live="polite">
       @if (activeVisit(); as v) {
-        <span class="dot" [style.background]="v.cat.color"></span>
+        <ng-container [ngTemplateOutlet]="markTpl" [ngTemplateOutletContext]="{ $implicit: v.visit.box, color: v.cat.color }" />
         <strong>{{ v.cat.name }}, {{ dayDate(v.visit.ts) }} {{ time(v.visit.ts) }}:</strong> {{ duration(v.visit.duration) }} min
       } @else {
         <span class="muted">Tippe auf einen Punkt für Details</span>
@@ -261,7 +341,7 @@
         @for (r of dc.rows; track r.cat.id) {
           <text class="sym" x="4" [attr.y]="r.y + 6"><title>{{ r.cat.name }}</title>{{ r.cat.symbol }}</text>
           @for (d of r.dots; track d.id) {
-            <circle class="ring" [attr.cx]="d.x" [attr.cy]="d.y" [attr.r]="selectedVisit() === d.id ? 7 : 5" [style.fill]="d.cat.color" />
+            <path class="ring" [attr.d]="mark(d.visit.box, d.x, d.y, selectedVisit() === d.id ? 7 : 5)" [style.fill]="d.cat.color" />
             <circle class="hit" [attr.cx]="d.x" [attr.cy]="d.y" r="11" (mouseenter)="selectedVisit.set(d.id)" (click)="selectedVisit.set(d.id)" />
           }
           @if (r.median !== null) {
@@ -276,12 +356,13 @@
     <h2>Sitzungsprotokoll 📜</h2>
     <div class="table">
       <table>
-        <thead><tr><th>Wann</th><th>Wer</th><th>Dauer</th><th>Gewicht</th></tr></thead>
+        <thead><tr><th>Wann</th><th>Wer</th><th>Wo</th><th>Dauer</th><th>Gewicht</th></tr></thead>
         <tbody>
           @for (v of log(); track v.id) {
             <tr [class.unknown]="!v.who">
               <td>{{ v.when }}</td>
               <td>{{ v.who ? v.who.symbol + ' ' + v.who.name : '❔ nicht erkannt' }}</td>
+              <td><span class="part"><ng-container [ngTemplateOutlet]="markTpl" [ngTemplateOutletContext]="{ $implicit: v.box, color: v.color }" />{{ v.where }}</span></td>
               <td>{{ duration(v.duration) }}</td>
               <td>{{ v.weight === null ? '–' : v.weight.toFixed(1) + ' kg' }}</td>
             </tr>
@@ -295,6 +376,6 @@
   </section>
 
   <footer>
-    Verlauf seit {{ dayDate(data()!.since) }} · zuletzt abgeglichen {{ time(data()!.syncedAt) }}
+    Verlauf seit {{ dayDate(since()) }} · zuletzt abgeglichen {{ time(syncedAt()) }}
   </footer>
 }
