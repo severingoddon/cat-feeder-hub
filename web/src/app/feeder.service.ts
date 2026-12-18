@@ -132,7 +132,7 @@ export interface LitterResponse {
       online: boolean | null;
       uses: number | null; // Besuche seit dem letzten Leeren
       usesMax: number | null;
-      usesAlert: number | null; // ab hier meldet das Klo „voll“
+      usesAlert: number | null; // ab hier meldet das Klo „voll“ (wird nicht angezeigt)
       deodorantDays: number | null;
       cleanDelay: number | null; // Sekunden zwischen Besuch und Reinigung
     }>;

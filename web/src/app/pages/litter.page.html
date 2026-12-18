@@ -41,7 +41,6 @@
       <rect class="drawer-bg" x="24" y="116" width="102" height="26" rx="8" />
       <clipPath id="drawer-clip"><rect x="24" y="116" width="102" height="26" rx="8" /></clipPath>
       <rect class="drawer-fill" clip-path="url(#drawer-clip)" x="24" y="116" [attr.width]="f.percent * 1.02" height="26" />
-      <line class="limit" [attr.x1]="24 + f.limitPercent * 1.02" [attr.x2]="24 + f.limitPercent * 1.02" y1="113" y2="145" />
     </svg>
 
     <div class="now-text">
@@ -54,9 +53,9 @@
         @if (f.due) {
           Bitte leeren, die Chefs rümpfen die Nase 👃
         } @else if (f.forecast) {
-          Leeren {{ f.forecast }} (noch {{ f.left }} Besuche)
+          Voll {{ f.forecast }} (noch {{ f.left }} Besuche bis 100 %)
         } @else {
-          Noch {{ f.left }} Besuche bis zum Leeren. Eine Prognose gibt es nach dem ersten ganzen Tag.
+          Noch {{ f.left }} Besuche bis 100 %. Eine Prognose gibt es nach dem ersten ganzen Tag.
         }
       </p>
     </div>

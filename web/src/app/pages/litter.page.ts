@@ -174,8 +174,8 @@ export class LitterPage {
   fill = computed(() => {
     const s = this.status();
     if (!s || s.uses === null || !s.usesMax) return null;
-    const limit = s.usesAlert ?? s.usesMax;
-    const left = Math.max(limit - s.uses, 0);
+    // bis 100 %, nicht bis zur Meldegrenze des Klos: wann geleert wird, entscheidet der Mensch
+    const left = Math.max(s.usesMax - s.uses, 0);
     // Das Klo zählt auch Pfoten unter 2,5 kg mit, die sonst nirgends als Besuch gelten
     const since = this.data()?.boxes.ubpet.since?.slice(0, 10) ?? '9';
     const full = this.lastDays(this.range(), since).filter((d) => d !== this.today() && d !== since);
@@ -186,7 +186,6 @@ export class LitterPage {
       uses: s.uses,
       max: s.usesMax,
       percent: Math.min(Math.round((s.uses / s.usesMax) * 100), 100),
-      limitPercent: Math.min((limit / s.usesMax) * 100, 100),
       left,
       due: left === 0,
       forecast: days === null ? null : days < 1 ? 'heute oder morgen' : `in etwa ${Math.round(days)} ${Math.round(days) === 1 ? 'Tag' : 'Tagen'}`,
