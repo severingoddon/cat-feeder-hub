@@ -157,6 +157,11 @@ def db():
         CREATE TABLE IF NOT EXISTS litter_visit (id INTEGER PRIMARY KEY, ts REAL, cat INTEGER, weight REAL, duration INTEGER);
         CREATE TABLE IF NOT EXISTS litter_event (id INTEGER PRIMARY KEY, ts REAL, type INTEGER);
     """)
+    # Früher stand in litter_visit.ts das Ende des Besuchs. Einmalig auf den Beginn umrechnen, wie beim PetKit
+    if _meta(con, "litter|visit_start") is None:
+        con.execute("UPDATE litter_visit SET ts = ts - duration")
+        con.execute("INSERT INTO meta VALUES ('litter|visit_start', '1')")
+        con.commit()
     return con
 
 
@@ -212,12 +217,13 @@ def _sync(client: UpetClient) -> int:
         "cleanDelay": config.get("lazyTime"),
     }
     cats = [{"id": c["catInfoId"], "name": c["nickname"]} for c in cats]
-    # eventTime ist UTC. timeStr nicht verwenden: das ist chinesische Zeit.
+    # eventTime ist UTC und markiert das Ende des Besuchs (gespeichert wird der Beginn).
+    # timeStr nicht verwenden: das ist chinesische Zeit.
     with db() as con:
         before = con.execute("SELECT COUNT(*) FROM litter_visit").fetchone()[0]
         con.executemany("INSERT OR REPLACE INTO litter_visit VALUES (?, ?, ?, ?, ?)",
-                        [(r["recordId"], r["eventTime"] / 1000, r.get("catInfoId") or None, r.get("weight") or None,
-                          r.get("costTime") or 0) for r in visits])
+                        [(r["recordId"], r["eventTime"] / 1000 - (r.get("costTime") or 0), r.get("catInfoId") or None,
+                          r.get("weight") or None, r.get("costTime") or 0) for r in visits])
         con.executemany("INSERT OR REPLACE INTO litter_event VALUES (?, ?, ?)",
                         [(r["recordId"], r["eventTime"] / 1000, r["eventType"]) for r in events])
         con.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", [
